@@ -418,6 +418,41 @@ public class FileTracker {
     }
 
     /**
+     * Validate the open stateid presented by CLOSE and remove the open from the list. The seqid check and the removal
+     * happen under the same lock that {@link #addOpen} holds when it advances the stateid of an existing open. Thus, a
+     * concurrent OPEN by the same owner has either advanced the seqid already, and the CLOSE fails with OLD_STATEID, or
+     * does not find the open anymore and creates a new one.
+     * <p>
+     * The caller must release the state afterwards, but not while holding this lock: the dispose listeners of an open
+     * state take this lock while holding the state's monitor.
+     *
+     * @param client nfs client performing the close operation.
+     * @param stateid open stateid presented by the client.
+     * @param inode of opened file.
+     * @throws ChimeraNFSException if the stateid is unknown, outdated or not issued yet.
+     */
+    public void closeOpen(NFS4Client client, stateid4 stateid, Inode inode) throws ChimeraNFSException {
+
+        Opaque fileId = inode.getFileIdKey();
+        Lock lock = filesLock.get(fileId);
+        lock.lock();
+        try {
+            // the tracked open shares this stateid instance, see addOpen
+            Stateids.checkStateId(client.state(stateid).stateid(), stateid);
+
+            final List<OpenState> opens = files.get(fileId);
+            if (opens != null) {
+                opens.removeIf(os -> os.stateid.equals(stateid));
+                if (opens.isEmpty()) {
+                    files.remove(fileId);
+                }
+            }
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
      * Return delegation for the given file
      *
      * @param client nfs client who returns the delegation.
