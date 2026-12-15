@@ -60,10 +60,16 @@ public class OperationCLOSE extends AbstractNFSv4Operation {
         if (context.acquireSequence(nfsState.getStateOwner(), _args.opclose.seqid)) {
             return;
         }
-        Stateids.checkStateId(nfsState.stateid(), stateid);
-
         if (context.getMinorversion() == 0) {
+            Stateids.checkStateId(nfsState.stateid(), stateid);
             client.updateLeaseTime();
+        } else {
+            /*
+             * Concurrent OPENs of the same owner advance the open stateid under the file tracker lock. Check the seqid
+             * and drop the open under that lock too, otherwise a CLOSE with an outdated seqid may destroy an open that
+             * has just been handed out again (RFC 8881 8.2.2).
+             */
+            context.getStateHandler().getFileTracker().closeOpen(client, stateid, inode);
         }
 
         client.tryReleaseState(stateid);
