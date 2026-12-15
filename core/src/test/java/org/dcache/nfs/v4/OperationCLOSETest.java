@@ -85,10 +85,6 @@ public class OperationCLOSETest {
         int iterations = Integer.getInteger("nfs4j.closeRace.iterations", 2000);
         CyclicBarrier barrier = new CyclicBarrier(2);
 
-        int closedOk = 0;
-        int closedOld = 0;
-        int upgraded = 0;
-        int reopened = 0;
         int destroyedOpenPublished = 0;
         int lostOpen = 0;
 
@@ -113,20 +109,9 @@ public class OperationCLOSETest {
             int closeStatus = closeResult.get();
             stateid4 second = openResult.get();
 
-            if (closeStatus == nfsstat.NFS_OK) {
-                closedOk++;
-            } else if (closeStatus == nfsstat.NFSERR_OLD_STATEID) {
-                closedOld++;
-            }
-
             boolean sameOpen = Arrays.equals(first.other, second.other);
-            if (sameOpen) {
-                upgraded++;
-                if (closeStatus == nfsstat.NFS_OK && second.seqid > first.seqid) {
-                    destroyedOpenPublished++;
-                }
-            } else {
-                reopened++;
+            if (sameOpen && closeStatus == nfsstat.NFS_OK && second.seqid > first.seqid) {
+                destroyedOpenPublished++;
             }
 
             if (!isKnown(second)) {
@@ -135,10 +120,6 @@ public class OperationCLOSETest {
                 close(file, second);
             }
         }
-
-        System.out.printf(
-                "close-race iterations=%d closeOk=%d closeOld=%d upgraded=%d reopened=%d destroyedOpenPublished=%d lostOpen=%d%n",
-                iterations, closedOk, closedOld, upgraded, reopened, destroyedOpenPublished, lostOpen);
 
         assertEquals("CLOSE destroyed an open that a concurrent OPEN had already upgraded", 0,
                 destroyedOpenPublished);
