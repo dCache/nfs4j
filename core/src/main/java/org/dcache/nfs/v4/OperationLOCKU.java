@@ -72,6 +72,7 @@ public class OperationLOCKU extends AbstractNFSv4Operation {
             if (context.acquireSequence(lockOwner, _args.oplocku.seqid)) {
                 return;
             }
+            Stateids.checkStateId(lock_state.stateid(), lockStateid);
 
             NlmLock lock = new NlmLock(lockOwner, _args.oplocku.locktype, _args.oplocku.offset.value,
                     _args.oplocku.length.value);
