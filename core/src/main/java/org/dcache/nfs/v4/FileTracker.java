@@ -364,7 +364,8 @@ public class FileTracker {
     }
 
     /**
-     * Reduce access on open file.
+     * Reduce access on open file. The seqid of the presented stateid is checked under the same lock that
+     * {@link #addOpen} holds when it advances the stateid of an existing open.
      *
      * @param client nfs client performing the open operation.
      * @param stateid associated with the open.
@@ -388,6 +389,9 @@ public class FileTracker {
                     .filter(s -> s.stateid.equals(stateid))
                     .findFirst()
                     .orElseThrow(BadStateidException::new);
+
+            // check the seqid under the lock, as addOpen advances it on OPEN upgrade
+            Stateids.checkStateId(os.stateid, stateid);
 
             if ((os.shareAccess & shareAccess) != shareAccess) {
                 throw new InvalException("downgrading to not owned share_access mode");
