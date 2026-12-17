@@ -79,7 +79,6 @@ public class OperationOPEN_DOWNGRADE extends AbstractNFSv4Operation {
         if (context.acquireSequence(nfsState.getStateOwner(), _args.opopen_downgrade.seqid)) {
             return;
         }
-        Stateids.checkStateId(nfsState.stateid(), stateid);
 
         res.status = nfsstat.NFS_OK;
         res.resok4 = new OPEN_DOWNGRADE4resok();
